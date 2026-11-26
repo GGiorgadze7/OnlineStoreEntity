@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using OnlineStoreEntity.Models;
 
 namespace OnlineStoreEntity.Controllers
@@ -18,7 +19,8 @@ namespace OnlineStoreEntity.Controllers
 
         public async Task<ActionResult<List<Category>>> GetCategories()
         {
-            return _db.Categories.ToList();
+            var categories = await _db.Categories.ToListAsync();
+            return Ok(categories);
         }
 
         [HttpPost("Categories")]
@@ -27,15 +29,15 @@ namespace OnlineStoreEntity.Controllers
         {
             _db.Categories.Add(category);
            await _db.SaveChangesAsync();
-            return Ok();
+            return CreatedAtAction(nameof(GetCategoriesById), new { id = category.Id }, category);
         }
 
 
         [HttpGet("CategoryById")]
 
-        public async Task<IActionResult> GetCategoriesById(int id)
+        public  IActionResult GetCategoriesById(int id)
         {
-            var category =  _db.Categories.FirstOrDefault(c => c.Id == id);
+            var category = _db.Categories.FirstOrDefault(c => c.Id == id);
             if(category == null)
             {
                 return NotFound($"Category with id {id} was not found");
