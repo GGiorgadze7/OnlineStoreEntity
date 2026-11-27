@@ -80,6 +80,7 @@ namespace OnlineStoreEntity.Controllers
                 StockQuantity = dto.StockQuantity,
                 IsActive = dto.IsActive,
                 CategoryId = dto.CategoryId
+             
             };
 
             _db.Products.Add(products);
