@@ -1,6 +1,8 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OnlineStoreEntity.Models;
+using OnlineStoreEntity.DTO;
+using OnlineStoreEntity.DTO.CategoryDTO;
 
 namespace OnlineStoreEntity.Controllers
 {
@@ -15,36 +17,82 @@ namespace OnlineStoreEntity.Controllers
             _db = db;
         }
 
-        [HttpGet("Categories")] 
+        [HttpGet] 
 
-        public async Task<ActionResult<List<Category>>> GetCategories()
+        public async Task<ActionResult<List<CategoryDto>>> GetCategories()
         {
-            var categories = await _db.Categories.ToListAsync();
+            var categories = await _db.Categories
+                            .Select(c => new CategoryDto
+                            {
+                                Id = c.Id,
+                                Name = c.Name,
+                            })
+                            .ToListAsync();
             return Ok(categories);
         }
 
-        [HttpPost("Categories")]
+        [HttpPost]
 
-        public async Task<IActionResult> AddCategory(Category category)
+        public async Task<ActionResult<CategoryDto>> AddCategory(CreateCategoryDto dto)
         {
+            var category = new Category
+            {
+                Name = dto.Name,
+            };
+
             _db.Categories.Add(category);
-           await _db.SaveChangesAsync();
-            return CreatedAtAction(nameof(GetCategoriesById), new { id = category.Id }, category);
+            await _db.SaveChangesAsync();
+
+            var result = new CategoryDto
+            {
+                Id = category.Id,
+                Name = category.Name
+            };
+
+            return Ok(result);
+
         }
 
 
-        [HttpGet("CategoryById")]
+        [HttpGet("{id}")]
 
-        public  IActionResult GetCategoriesById(int id)
+        public async Task<ActionResult<CategoryDto>> GetCategoriesById(int id)
         {
-            var category = _db.Categories.FirstOrDefault(c => c.Id == id);
+            var category = await _db.Categories
+                .Where(c => c.Id == id)
+                .Select(c => new CategoryDto
+                {
+                    Id = c.Id,
+                    Name = c.Name
+                })
+                .FirstOrDefaultAsync();
+
+            if (category == null)
+            {
+                return NotFound($"Category with id {id} was not found");
+            }
+
+            return Ok(category);
+
+        }
+
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteCategoryById(int id)
+        {           
+            var category = await _db.Categories.FirstOrDefaultAsync(c =>  c.Id == id);
             if(category == null)
             {
                 return NotFound($"Category with id {id} was not found");
             }
-                return Ok(category);
+            bool hasProduct = await _db.Products.AnyAsync(p => p.CategoryId == id);
+            if (hasProduct)
+            {
+                return Conflict("Category has products and cannot be deleted");
+            }
 
-        }
-       
+            _db.Categories.Remove(category);
+               await _db.SaveChangesAsync();
+                return NoContent();          
+        } 
     }
 }
