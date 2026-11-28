@@ -135,7 +135,7 @@ namespace OnlineStoreEntity.Controllers
                     return BadRequest();
                 }
 
-                if (!(product.StockQuantity >= item.Quantity))
+                if (product.StockQuantity < item.Quantity)
                 {
                     return BadRequest();
                 }
@@ -154,9 +154,9 @@ namespace OnlineStoreEntity.Controllers
             await _db.SaveChangesAsync();
 
             var result = await _db.Orders
-    .Where(o => o.Id == order.Id)
-    .Select(o => new OrderDto
-    {
+          .Where(o => o.Id == order.Id)
+          .Select(o => new OrderDto
+         {
         Id = o.Id,
         OrderDate = o.OrderDate,
         Status = o.Status,
@@ -164,7 +164,7 @@ namespace OnlineStoreEntity.Controllers
         CustomerId = o.CustomerId,
         CustomerName = o.Customer.FirstName + " " + o.Customer.LastName,
         Items = o.OrderItems.Select(oi => new OrderItemDto
-        {
+         {
             Quantity = oi.Quantity,
             ProductId = oi.ProductId,
             ProductName = oi.Product.Name,
@@ -178,9 +178,54 @@ namespace OnlineStoreEntity.Controllers
             PaymentMethod = p.PaymentMethod,
         }).ToList(),
         TotalAmount = o.OrderItems.Sum(oi => oi.Quantity * oi.UnitPrice)
-    }).FirstAsync();
+        }).FirstAsync();
 
             return CreatedAtAction(nameof(GetOrderById), new { id = order.Id }, result);
 
-        } }
+        }
+
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteOrderById(int id)
+        {
+            var order = await _db.Orders
+        .Include(o => o.OrderItems)
+            .ThenInclude(oi => oi.Product)
+        .FirstOrDefaultAsync(o => o.Id == id);
+
+            if (order == null)
+            {
+                return NotFound($"Order with id {id} was not found");
+            }
+
+            bool hasPayments = await _db.Payments.AnyAsync(p => p.OrderId  == id);
+            if (hasPayments)
+            {
+                return Conflict("Order has payments and cannot be deleted");
+            }
+
+            foreach (var item in order.OrderItems)
+            {
+                item.Product.StockQuantity += item.Quantity;
+            }
+
+            _db.OrderItems.RemoveRange(order.OrderItems);
+            _db.Orders.Remove(order);
+
+            await _db.SaveChangesAsync();
+
+            return NoContent();
+
+
+
+
+        }
+
+
+
+
+
+
+    } 
+
+
 }
